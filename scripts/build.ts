@@ -24,8 +24,14 @@ async function css(): Promise<string> {
 }
 
 /** Catálogo: da Nuvemshop (COMMERCE_PROVIDER=nuvemshop) ou demonstrativo. */
+const providerName = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase();
+
 async function loadCatalog(): Promise<{ catalog: Catalog; assets: Record<string, string> }> {
-  if (process.env.COMMERCE_PROVIDER === 'nuvemshop') {
+  const present = ['COMMERCE_PROVIDER', 'NUVEMSHOP_STORE_ID', 'NUVEMSHOP_STOREFRONT_TOKEN', 'NUVEMSHOP_API_BASE_URL', 'NUVEMSHOP_API_VERSION', 'SITE_URL']
+    .map(k => `${k}=${process.env[k] ? 'definida' : 'AUSENTE'}`).join(' | ');
+  console.log(`[kamay] variáveis no build: ${present}`);
+  console.log(`[kamay] COMMERCE_PROVIDER lido como: "${providerName(process.env.COMMERCE_PROVIDER)}" (precisa ser "nuvemshop")`);
+  if (providerName(process.env.COMMERCE_PROVIDER) === 'nuvemshop') {
     const { configFromEnv } = await import('../src/services/commerce/nuvemshop/config');
     const { createNuvemshopProvider } = await import('../src/services/commerce/nuvemshop/adapter');
     const catalog = await createNuvemshopProvider(configFromEnv(process.env)).getCatalog();
