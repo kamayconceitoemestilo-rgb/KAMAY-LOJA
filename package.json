@@ -1,0 +1,21 @@
+{
+  "name": "kamay-store",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "dev": "tsx scripts/build.ts --watch",
+    "start": "node server/serve.mjs",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "check:nuvemshop": "tsx scripts/check-nuvemshop.ts"
+  },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8" },
+  "devDependencies": {
+    "@types/react": "^19", "@types/react-dom": "^19", "@types/node": "^22",
+    "esbuild": "0.28.2", "playwright": "1.63.0", "tailwindcss": "4.3.3", "tsx": "4.23.12", "typescript": "6.0.3"
+  }
+}
