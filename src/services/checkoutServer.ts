@@ -20,7 +20,7 @@ export async function handleCheckout(input: { body: string; cookie?: string; ip?
   let parsed: unknown;
   try { parsed = JSON.parse(input.body); } catch { return json(400, { ok: false, reason: 'Pedido inválido.' }); }
 
-  const p = provider ?? (process.env.COMMERCE_PROVIDER === 'nuvemshop' ? createNuvemshopProvider(configFromEnv(process.env)) : mockProvider);
+  const p = provider ?? ((process.env.COMMERCE_PROVIDER ?? '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase() === 'nuvemshop' ? createNuvemshopProvider(configFromEnv(process.env)) : mockProvider);
   const result = await p.createCheckout(parsed as never, { cookie: input.cookie, buyerIp: input.ip });
   return json(result.ok ? 200 : 502, result);
 }
