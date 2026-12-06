@@ -4,11 +4,13 @@ import { compile } from 'tailwindcss';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
 import type { Catalog } from '../src/domain/types';
+import { cutoutFromUrl } from './cutout';
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, 'dist');
-const write = (file: string, data: string) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); };
+const write = (file: string, data: string | Buffer) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 async function css(): Promise<string> {
@@ -26,7 +28,23 @@ async function css(): Promise<string> {
 /** Catálogo: da Nuvemshop (COMMERCE_PROVIDER=nuvemshop) ou demonstrativo. */
 const providerName = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase();
 
-async function loadCatalog(): Promise<{ catalog: Catalog; assets: Record<string, string> }> {
+/** Fotos de estúdio com fundo liso viram PNG transparente (a peça aparece sem o quadrado branco). Falhou? Mantém a original. */
+async function cutAll(catalog: Catalog, assets: Record<string, string | Buffer>) {
+  const urls = [...new Set(catalog.products.flatMap(p => p.images.filter(i => i.view !== 'detail' && !i.cutout).map(i => i.url)))];
+  const made = new Map<string, string>();
+  let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (next < urls.length) {
+      const url = urls[next++];
+      const png = await cutoutFromUrl(url);
+      if (png) { const local = `/images/cutout/${createHash('sha1').update(url).digest('hex').slice(0, 12)}.png`; assets[local] = png; made.set(url, local); }
+    }
+  }));
+  for (const p of catalog.products) for (const i of p.images) { const local = made.get(i.url); if (local) { i.url = local; i.cutout = true; } }
+  console.log(`[kamay] fundo removido de ${made.size} de ${urls.length} fotos`);
+}
+
+async function loadCatalog(): Promise<{ catalog: Catalog; assets: Record<string, string | Buffer> }> {
   const present = ['COMMERCE_PROVIDER', 'NUVEMSHOP_STORE_ID', 'NUVEMSHOP_STOREFRONT_TOKEN', 'NUVEMSHOP_API_BASE_URL', 'NUVEMSHOP_API_VERSION', 'SITE_URL']
     .map(k => `${k}=${process.env[k] ? 'definida' : 'AUSENTE'}`).join(' | ');
   console.log(`[kamay] variáveis no build: ${present}`);
@@ -36,7 +54,8 @@ async function loadCatalog(): Promise<{ catalog: Catalog; assets: Record<string,
     const { createNuvemshopProvider } = await import('../src/services/commerce/nuvemshop/adapter');
     const catalog = await createNuvemshopProvider(configFromEnv(process.env)).getCatalog();
     // Categorias sem imagem recebem um placeholder neutro (sem inventar foto).
-    const assets: Record<string, string> = {};
+    const assets: Record<string, string | Buffer> = {};
+    await cutAll(catalog, assets);
     for (const c of catalog.categories) if (!c.image) {
       c.image = `/images/placeholder-${c.slug}.svg`;
       assets[c.image] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900"><rect width="600" height="900" fill="#343D2E"/><text x="300" y="450" fill="#ECEBE2" font-family="sans-serif" font-size="48" text-anchor="middle">${esc(c.name.toUpperCase())}</text></svg>`;
