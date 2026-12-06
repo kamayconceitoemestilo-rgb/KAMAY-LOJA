@@ -1,4 +1,59 @@
-a
+/**
+ * Remove o fundo liso de fotos de produto (só no build). Funciona quando o fundo é um tom uniforme (estúdio).
+ * Se o fundo for irregular ou o resultado parecer errado, devolve null e a foto original é mantida.
+ * O ideal continua sendo subir o PNG já com fundo transparente na Nuvemshop.
+ */
+export interface Raw { data: Uint8Array; width: number; height: number } // RGBA
+
+const FLOOD = 10;          // diferença máxima de cor para contar como fundo
+const STEP = 5;            // salto máximo entre vizinhos (bordas da peça barram o preenchimento)
+const SHADOW_MIN = 8, SHADOW_MAX = 60, SHADOW_DEPTH = 70;
+
+export function removeBackground(img: Raw): { raw: Raw; removed: number } | null {
+  const { width: w, height: h } = img;
+  const px = img.data;
+  const n = w * h;
+  const at = (i: number, c: number) => px[i * 4 + c];
+
+  // cor do fundo = mediana da moldura da imagem
+  const frame: number[] = [];
+  for (let x = 0; x < w; x++) { frame.push(x, (h - 1) * w + x); }
+  for (let y = 1; y < h - 1; y++) { frame.push(y * w, y * w + w - 1); }
+  const med = (c: number) => { const v = frame.map(i => at(i, c)).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const bg = [med(0), med(1), med(2)];
+  const dist = (i: number) => Math.max(Math.abs(at(i, 0) - bg[0]), Math.abs(at(i, 1) - bg[1]), Math.abs(at(i, 2) - bg[2]));
+  // moldura precisa ser quase toda do mesmo tom, senão o fundo não é liso
+  if (frame.filter(i => dist(i) <= 30).length / frame.length < 0.92) return null;
+
+  const gone = new Uint8Array(n);
+  const stepOk = (a: number, b: number) =>
+    Math.max(Math.abs(at(a, 0) - at(b, 0)), Math.abs(at(a, 1) - at(b, 1)), Math.abs(at(a, 2) - at(b, 2))) <= STEP;
+  const queue: number[] = [];
+  for (const i of frame) if (dist(i) <= FLOOD && !gone[i]) { gone[i] = 1; queue.push(i); }
+  const neighbours = (i: number) => {
+    const x = i % w, out: number[] = [];
+    if (x > 0) out.push(i - 1); if (x < w - 1) out.push(i + 1);
+    if (i >= w) out.push(i - w); if (i < n - w) out.push(i + w);
+    return out;
+  };
+  for (let head = 0; head < queue.length; head++) {
+    const i = queue[head];
+    for (const j of neighbours(i)) if (!gone[j] && dist(j) <= FLOOD && stepOk(i, j)) { gone[j] = 1; queue.push(j); }
+  }
+
+  // sombra suave sob a peça: cinza, mais escura que o fundo, encostada no que já foi removido
+  const depth = new Uint16Array(n);
+  let frontier = queue.slice();
+  for (let d = 1; d <= SHADOW_DEPTH && frontier.length; d++) {
+    const next: number[] = [];
+    for (const i of frontier) for (const j of neighbours(i)) {
+      if (gone[j]) continue;
+      const dark = ((bg[0] + bg[1] + bg[2]) - (at(j, 0) + at(j, 1) + at(j, 2))) / 3;
+      const grey = Math.max(at(j, 0), at(j, 1), at(j, 2)) - Math.min(at(j, 0), at(j, 1), at(j, 2)) <= 14;
+      if (grey && dark >= SHADOW_MIN && dark <= SHADOW_MAX) { gone[j] = 1; depth[j] = d; next.push(j); }
+    }
+    frontier = next;
+  }
 
   let removed = 0;
   for (let i = 0; i < n; i++) removed += gone[i];
