@@ -105,6 +105,7 @@ export function ProductPage({ product }: { product: Product }) {
             <button type="button" aria-pressed={view === 'back'} disabled={!back} onClick={() => setView('back')}>Costas</button>
           </div>
           {front.demo && <p className="demo-note">Imagem demonstrativa, não é a foto do produto.</p>}
+          {front.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor.</p>}
           {detail && <img className="detail" src={asset(detail.url)} alt={detail.alt} loading="lazy" />}
         </div>
         <div className="pdp-info">
