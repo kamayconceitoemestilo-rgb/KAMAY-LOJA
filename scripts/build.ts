@@ -6,7 +6,6 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import type { Catalog } from '../src/domain/types';
-import { cutoutFromUrl } from './cutout';
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, 'dist');
@@ -30,6 +29,11 @@ const providerName = (v: string | undefined) => (v ?? '').trim().replace(/^["']|
 
 /** Fotos de estúdio com fundo liso viram PNG transparente (a peça aparece sem o quadrado branco). Falhou? Mantém a original. */
 async function cutAll(catalog: Catalog, assets: Record<string, string | Buffer>) {
+  if ((process.env.KAMAY_CUTOUT ?? '').trim().toLowerCase() === 'off') { console.log('[kamay] recorte de fundo desligado (KAMAY_CUTOUT=off)'); return; }
+  // Import protegido: se o recorte falhar por qualquer motivo, o site é publicado com as fotos originais.
+  let cutoutFromUrl: (url: string) => Promise<Buffer | null>;
+  try { ({ cutoutFromUrl } = await import('./cutout')); }
+  catch (e) { console.warn(`[kamay] recorte de fundo desativado: ${(e as Error).message.split('\n')[0]}`); return; }
   const urls = [...new Set(catalog.products.flatMap(p => p.images.filter(i => i.view !== 'detail' && !i.cutout).map(i => i.url)))];
   const made = new Map<string, string>();
   let next = 0;
