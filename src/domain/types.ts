@@ -14,6 +14,8 @@ export interface ProductImage {
   cutout: boolean;
   /** Mockup demonstrativo, não é foto do produto real. */
   demo?: boolean;
+  /** A foto não está ligada a esta cor: é a mesma foto mostrada para todas as cores. */
+  shared?: boolean;
 }
 
 export interface Color { id: string; name: string; hex: string }
