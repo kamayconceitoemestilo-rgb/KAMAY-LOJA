@@ -53,6 +53,7 @@ function Focus({ product, onClose }: { product: Product; onClose(): void }) {
           <button type="button" aria-label="Afastar" onClick={() => setZoom(z => Math.max(0.8, +(z - 0.2).toFixed(1)))}>−</button>
         </div>
         {front.demo && <p className="demo-note">Imagem demonstrativa</p>}
+        {front.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor</p>}
       </div>
       <div className="focus-info">
         <div className="seg" role="group" aria-label="Lado da peça">
