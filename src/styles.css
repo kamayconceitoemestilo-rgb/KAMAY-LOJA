@@ -155,11 +155,15 @@ dialog::backdrop { background: rgb(20 22 18 / .55); backdrop-filter: blur(6px); 
 /* ---------- Produto ---------- */
 .crumbs { max-width: 76rem; margin: 0 auto; padding: 1rem; font-size: .8rem; color: var(--muted); }
 .pdp { max-width: 76rem; margin: 0 auto; padding: 0 1rem 2rem; display: grid; gap: 2rem; }
-@media (min-width: 860px) { .pdp { grid-template-columns: 1.1fr 1fr; } }
+.pdp > * { min-width: 0; }
+@media (min-width: 860px) { .pdp { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 .pdp-media { display: grid; gap: 1rem; justify-items: start; }
-.pdp-media .garment3d { aspect-ratio: 6 / 7; background: #fff; }
+.pdp-media { max-width: 100%; }
+.pdp-media .garment3d { aspect-ratio: 6 / 7; background: #fff; width: 100%; }
 .pdp-media .demo-note { position: static; color: var(--muted); }
 .pdp-media .detail { width: 100%; background: #fff; }
+.pdp-info p { white-space: pre-line; }
+.pdp-info h1 { overflow-wrap: anywhere; }
 .pdp-info { display: grid; align-content: start; gap: 1rem; }
 .pdp-info h1 { font-size: clamp(1.6rem, 4vw, 2.6rem); }
 
