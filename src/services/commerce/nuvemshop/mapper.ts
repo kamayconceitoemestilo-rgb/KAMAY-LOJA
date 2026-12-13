@@ -18,14 +18,26 @@ export interface ApiCategory { id: number; name: string; handle: string; descrip
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const slug = (s: string) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'unico';
 
-/** A descrição da API é HTML; a interface mostra só texto (nunca injeta HTML da loja na página). */
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ordm: 'º', ordf: 'ª', ndash: '–', mdash: '—', hellip: '…', bull: '•',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', copy: '©', reg: '®', deg: '°', times: '×',
+};
+for (const [base, accents] of Object.entries({ a: 'áàâãäå', e: 'éèêë', i: 'íìîï', o: 'óòôõö', u: 'úùûü', c: 'ç', n: 'ñ' })) {
+  const names = { a: ['acute', 'grave', 'circ', 'tilde', 'uml', 'ring'], e: ['acute', 'grave', 'circ', 'uml'], i: ['acute', 'grave', 'circ', 'uml'], o: ['acute', 'grave', 'circ', 'tilde', 'uml'], u: ['acute', 'grave', 'circ', 'uml'], c: ['cedil'], n: ['tilde'] }[base]!;
+  [...accents].forEach((ch, k) => { ENTITIES[base + names[k]] = ch; ENTITIES[base.toUpperCase() + names[k]] = ch.toUpperCase(); });
+}
+
+/** A descrição da API é HTML; a interface mostra só texto (nunca injeta HTML da loja na página). Mantém parágrafos e listas. */
 export function htmlToText(html: string | undefined): string {
   return (html ?? '')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, ' ')
+    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<\/(p|div|li|h[1-6]|ul|ol)>|<br\s*\/?>/gi, '\n')
     .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/\s+/g, ' ').trim();
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[name] ?? ENTITIES[name.toLowerCase()] ?? m)
+    .replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** "79.90" → 7990. Devolve null para preço ausente ou fora do formato (nunca adivinha). */
@@ -36,7 +48,7 @@ export function toCents(value: string | null | undefined): number | null {
 
 const HEX: Record<string, string> = {
   preto: '#242620', branco: '#FFFFFF', 'off-white': '#ECEBE2', offwhite: '#ECEBE2', 'verde-oliva': '#596343',
-  'verde-escuro': '#343D2E', areia: '#BFB299', grafite: '#55564F', cinza: '#8D8D85',
+  'verde-escuro': '#343D2E', areia: '#BFB299', bege: '#E6DFCB', grafite: '#55564F', cinza: '#8D8D85',
 };
 export const colorHex = (name: string) => HEX[slug(name)] ?? HEX[slug(name).replace(/-/g, '')] ?? '#B5B5AC';
 
@@ -51,6 +63,17 @@ export function classifyImage(img: ApiImage): View {
   if (/\b(lado|lateral|side|perfil)\b/.test(text)) return 'side';
   if (/\b(detalhe|detail|estampa|close)\b/.test(text)) return 'detail';
   return 'front';
+}
+
+/** Foto sem vínculo com variação: tenta achar a cor pelo texto alternativo ou nome do arquivo (ex.: "camisa-preta.jpg"). */
+function colorFromText(img: ApiImage, colors: Color[]): string | undefined {
+  const text = ' ' + norm(`${img.alt ?? ''} ${img.src.split('?')[0].split('/').pop() ?? ''}`).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const hits = colors.filter(c => {
+    const words = norm(c.name).replace(/[^a-z0-9]+/g, ' ').trim();
+    const stem = words.length >= 5 ? words.replace(/[oa]$/, '') : words;
+    return text.includes(` ${stem}`);
+  });
+  return hits.length === 1 ? hits[0].id : undefined;
 }
 
 export function mapProduct(p: ApiProduct): Product | null {
@@ -86,14 +109,18 @@ export function mapProduct(p: ApiProduct): Product | null {
 
   const images: ProductImage[] = [];
   const all = p.images ?? [];
+  // Cada foto pertence a uma cor se estiver ligada a uma variação ou se o texto/arquivo citar a cor.
+  const owner = new Map<number, string>();
+  for (const img of all) { const c = colorOfImage.get(img.id) ?? colorFromText(img, colors); if (c) owner.set(img.id, c); }
   for (const color of colors) {
-    const own = all.filter(i => colorOfImage.get(i.id) === color.id);
-    const shared = all.filter(i => !colorOfImage.has(i.id));
-    const pool = [...own, ...shared];
+    const own = all.filter(i => owner.get(i.id) === color.id);
+    const shared = all.filter(i => !owner.has(i.id));
+    // Sem foto própria da cor, usa as fotos gerais, marcadas como compartilhadas.
+    const pool = own.length ? [...own, ...shared] : shared.length ? shared : all;
     pool.forEach((img, i) => {
       let view = classifyImage(img);
       if (i === 0 && !pool.some(x => classifyImage(x) === 'front')) view = 'front';
-      images.push({ url: img.src, view, colorId: color.id, alt: img.alt || p.name, cutout: false });
+      images.push({ url: img.src, view, colorId: color.id, alt: img.alt || p.name, cutout: false, shared: !own.length || undefined });
     });
   }
 
