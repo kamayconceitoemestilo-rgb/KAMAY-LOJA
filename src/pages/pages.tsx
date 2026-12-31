@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Catalog, Product } from '../domain/types';
 import { asset } from '../lib/asset';
-import { filterProducts, findVariant, formatPrice, imageFor, isAvailable, priceOf, productsIn, relatedProducts, type Sort } from '../lib/catalog';
+import { comparePriceOf, filterProducts, findVariant, formatPrice, imageFor, isAvailable, priceOf, primaryImage, productsIn, relatedProducts, type Sort } from '../lib/catalog';
 import { Link, useRouter } from '../lib/router';
 import { useReveal } from '../animations/useReveal';
 import { useStore } from '../store/StoreContext';
 import { ColorPicker, SizePicker } from '../components/Picker';
 import { ProductTile } from '../components/ProductTile';
 import { Showroom } from '../components/Showroom';
+import { ShippingPanel } from '../components/ShippingPanel';
 import { useSelection } from '../components/useSelection';
 import { Garment3D } from '../components/Garment3D';
 import { Icon } from '../components/ui';
@@ -15,36 +16,76 @@ import { Icon } from '../components/ui';
 const Grid = ({ items }: { items: Product[] }) =>
   items.length ? <div className="grid">{items.map(p => <ProductTile key={p.id} product={p} />)}</div> : <p className="empty">Nenhuma peça encontrada.</p>;
 
+/** Abas principais da home: clicar troca a arara E a grade, na mesma tela. */
+const HOME_TABS = [
+  { slug: 'todos', name: 'Todos', blurb: 'Todas as peças da arara.' },
+  { slug: 'gospel', name: 'Gospel', blurb: 'Fé que se veste sem precisar explicar.' },
+  { slug: 'geek', name: 'Geek', blurb: 'Para quem cresceu entre telas e mundos inventados.' },
+  { slug: 'otaku', name: 'Otaku', blurb: 'Referências que só quem assistiu reconhece.' },
+  { slug: 'streetwear', name: 'Streetwear', blurb: 'Rua, atitude e identidade: o corte que fala por você.' },
+];
+
 export function Home() {
   const { catalog } = useStore();
   useReveal('home');
-  const rack = useMemo(() => [...catalog.products].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12), [catalog]);
+  const [tab, setTab] = useState('todos');
+  const active = HOME_TABS.find(t => t.slug === tab) ?? HOME_TABS[0];
+  const items = useMemo(() => {
+    const all = [...catalog.products].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return tab === 'todos' ? all : all.filter(p => p.categories.includes(tab));
+  }, [catalog, tab]);
   return (
     <>
       <section className="hero">
-        <p className="eyebrow">conceito em estilo</p>
-        <h1>Vista sua identidade.</h1>
-        <p>Geek, gospel e otaku em modelagem tradicional e oversized.</p>
-        <Link to="/loja" className="btn">Ver a loja</Link>
+        <h1>Não siga padrões, <em>crie os seus.</em></h1>
+        <p>Streetwear com identidade: gospel, geek e otaku em modelagem tradicional e oversized. Arraste a arara, toque numa peça e veja de perto.</p>
+        <a href="#arara" className="btn">Ver a arara</a>
       </section>
-      <Showroom products={rack} title="Showroom KAMAY" />
-      {catalog.collections.map(c => {
-        const items = productsIn(catalog, c);
-        return items.length ? (
-          <section key={c.slug} className="band" data-reveal>
-            <div className="band-head"><h2>{c.title}</h2><Link to={`/colecao/${c.slug}`}>Ver tudo →</Link></div>
-            <p>{c.blurb}</p><Grid items={items} />
-          </section>
-        ) : null;
-      })}
-      <section className="band cats" data-reveal>
-        <h2>Categorias</h2>
-        <ul>{catalog.categories.map(c => (
-          <li key={c.slug}><Link to={`/categoria/${c.slug}`}>
-            {c.image && <img src={asset(c.image)} alt="" loading="lazy" width={300} height={450} />}
-            <strong>{c.name}</strong><span>{c.blurb}</span>
-          </Link></li>
-        ))}</ul>
+
+      <div id="arara" className="cat-tabs" role="tablist" aria-label="Categorias">
+        {HOME_TABS.map(t => (
+          <button key={t.slug} type="button" role="tab" aria-selected={tab === t.slug}
+            className="cat-tab" data-active={tab === t.slug ? '' : undefined} onClick={() => setTab(t.slug)}>
+            {t.name}
+          </button>
+        ))}
+      </div>
+
+      {/* O painel de frete fica FORA do subtree com key={tab}: trocar de
+          categoria remonta a arara, mas nunca apaga CEP/resultado do frete. */}
+      <div className="arara-layout">
+        <div className="arara-main">
+          {items.length ? (
+            <Showroom key={tab} products={items.slice(0, 12)} title={tab === 'todos' ? 'Showroom KAMAY' : `Arara ${active.name}`} />
+          ) : (
+            <section className="band empty-cat" aria-label={`Categoria ${active.name}`}>
+              <h2>{active.name} está a caminho</h2>
+              <p>Ainda não há peças {active.name.toLowerCase()} na arara. Estamos preparando essa coleção — enquanto isso, veja o que já está pendurado.</p>
+              <button type="button" className="btn" onClick={() => setTab('todos')}>Ver todas as peças</button>
+            </section>
+          )}
+        </div>
+        <ShippingPanel products={catalog.products} />
+      </div>
+
+      {items.length > 0 && (
+        <section className="band" aria-label={`Produtos ${active.name}`}>
+          <div className="band-head"><h2>{active.name}</h2><span className="fine">{items.length} {items.length === 1 ? 'peça' : 'peças'}</span></div>
+          <p>{active.blurb}</p>
+          <Grid key={tab} items={items} />
+        </section>
+      )}
+
+      <section className="band manifesto" data-reveal>
+        <img className="manifesto-logo" src={asset('/logo/kamay-logo-escura.svg')} alt="Kamay — Conceito em estilo" width={640} height={284} loading="lazy" />
+        <h2>Vista sua identidade</h2>
+        <p>A KAMAY nasceu para quem não cabe num padrão só: fé, cultura geek, anime e rua na mesma peça, com conceito em cada detalhe — da estampa à tag.</p>
+        <p className="pillars"><span>Gospel</span><span>Geek</span><span>Otaku</span><span>Streetwear</span></p>
+        <p className="manifesto-links">
+          <a className="btn" href="https://www.instagram.com/kamayconceitoemestilo" target="_blank" rel="noreferrer">@kamayconceitoemestilo</a>{' '}
+          <Link to="/categoria/oversized" className="link-btn">Ver oversized</Link>{' · '}
+          <Link to="/categoria/tradicionais" className="link-btn">Ver tradicionais</Link>
+        </p>
       </section>
     </>
   );
@@ -87,9 +128,14 @@ export function Shop({ category, title, blurb, fixed }: { category?: string; tit
 export function ProductPage({ product }: { product: Product }) {
   const sel = useSelection(product);
   const { catalog, favorites, toggleFavorite } = useStore();
-  const [view, setView] = useState<'front' | 'back'>('front');
-  const front = imageFor(product, 'front', sel.color) ?? product.images[0];
+  const [view, setView] = useState<'front' | 'back'>(() => imageFor(product, 'front', product.colors[0].id) ? 'front' : 'back');
+  const front = imageFor(product, 'front', sel.color);
   const back = imageFor(product, 'back', sel.color);
+  const primary = primaryImage(product, sel.color);
+  useEffect(() => {
+    if (view === 'front' && !front && back) setView('back');
+    if (view === 'back' && !back && front) setView('front');
+  }, [view, front, back]);
   const detail = imageFor(product, 'detail', sel.color);
   const fav = favorites.includes(product.id);
   const related = relatedProducts(catalog.products, product);
@@ -101,16 +147,20 @@ export function ProductPage({ product }: { product: Product }) {
         <div className="pdp-media">
           <Garment3D front={front} back={back} side={view} onSideChange={setView} />
           <div className="seg" role="group" aria-label="Lado da peça">
-            <button type="button" aria-pressed={view === 'front'} onClick={() => setView('front')}>Frente</button>
+            <button type="button" aria-pressed={view === 'front'} disabled={!front} onClick={() => setView('front')}
+              title={front ? undefined : 'Foto da frente ainda não cadastrada'}>Frente</button>
             <button type="button" aria-pressed={view === 'back'} disabled={!back} onClick={() => setView('back')}>Costas</button>
           </div>
-          {front.demo && <p className="demo-note">Imagem demonstrativa, não é a foto do produto.</p>}
-          {front.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor.</p>}
+          {primary?.demo && <p className="demo-note">Imagem demonstrativa, não é a foto do produto.</p>}
+          {primary?.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor.</p>}
+          {!front && back && <p className="demo-note">Estampa nas costas — foto da frente ainda não cadastrada.</p>}
           {detail && <img className="detail" src={asset(detail.url)} alt={detail.alt} loading="lazy" />}
         </div>
         <div className="pdp-info">
           <h1>{product.name}</h1>
-          <p className="price">{isAvailable(product) ? formatPrice(price) : 'Esgotado'}</p>
+          <p className="price">{isAvailable(product)
+            ? <>{comparePriceOf(product) && <><span className="price-from">de {formatPrice(comparePriceOf(product)!)}</span> por </>}{formatPrice(price)}</>
+            : 'Esgotado'}</p>
           <p>{product.description}</p>
           <ColorPicker product={product} value={sel.color} onChange={sel.setColor} />
           <SizePicker product={product} color={sel.color} value={sel.size} onChange={sel.setSize} />

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../lib/router';
+import { asset } from '../lib/asset';
 import { useStore } from '../store/StoreContext';
 import { BagDrawer } from './BagDrawer';
 import { Dialog, Icon } from './ui';
@@ -9,7 +10,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const { navigate } = useRouter();
   const [menu, setMenu] = useState(false);
   const [q, setQ] = useState('');
-  const nav = [{ to: '/loja', label: 'Loja' }, ...catalog.categories.map(c => ({ to: `/categoria/${c.slug}`, label: c.name }))];
+  const main = ['gospel', 'geek', 'otaku', 'streetwear'];
+  const nav = [{ to: '/loja', label: 'Loja' },
+    ...catalog.categories.filter(c => main.includes(c.slug)).map(c => ({ to: `/categoria/${c.slug}`, label: c.name }))];
 
   const submit = (e: React.FormEvent) => { e.preventDefault(); setMenu(false); navigate(q.trim() ? `/loja?q=${encodeURIComponent(q.trim())}` : '/loja'); };
 
@@ -19,7 +22,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {catalog.demo && <p className="demo-bar">Pré-visualização com produtos demonstrativos. Os produtos reais virão da Nuvemshop.</p>}
       <header className="site-head">
         <button type="button" className="icon-btn menu-btn" aria-label="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
-        <Link to="/" className="logo"><strong>KAMAY</strong><small>conceito em estilo</small></Link>
+        <Link to="/" className="logo"><img src={asset('/logo/kamay-logo-escura.svg')} alt="Kamay — Conceito em estilo" width={640} height={284} fetchPriority="high" /></Link>
         <nav aria-label="Principal" className="nav">{nav.map(n => <Link key={n.to} to={n.to}>{n.label}</Link>)}</nav>
         <form role="search" onSubmit={submit} className="search">
           <label className="sr" htmlFor="q">Buscar</label>
@@ -38,7 +41,9 @@ export function Layout({ children }: { children: ReactNode }) {
       </Dialog>
       <main id="conteudo">{children}</main>
       <footer className="site-foot">
-        <strong>KAMAY</strong> <span>conceito em estilo</span>
+        <img className="foot-logo" src={asset('/logo/kamay-logo-clara.svg')} alt="Kamay — Conceito em estilo" width={640} height={284} loading="lazy" />
+        <p>Não siga padrões, crie os seus.</p>
+        <p><a href="https://www.instagram.com/kamayconceitoemestilo" target="_blank" rel="noreferrer">@kamayconceitoemestilo</a> · www.usekamay.com.br</p>
         <p>Pagamento e entrega pelo checkout seguro da Nuvemshop.</p>
       </footer>
       <BagDrawer />

@@ -27,7 +27,7 @@ async function css(): Promise<string> {
 /** Catálogo: da Nuvemshop (COMMERCE_PROVIDER=nuvemshop) ou demonstrativo. */
 const providerName = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase();
 
-/** Fotos de estúdio com fundo liso viram PNG transparente (a peça aparece sem o quadrado branco). Falhou? Mantém a original. */
+/** Fotos de estúdio com fundo liso viram WebP transparente (a peça aparece sem o quadrado branco). Falhou? Mantém a original. */
 async function cutAll(catalog: Catalog, assets: Record<string, string | Buffer>) {
   if ((process.env.KAMAY_CUTOUT ?? '').trim().toLowerCase() === 'off') { console.log('[kamay] recorte de fundo desligado (KAMAY_CUTOUT=off)'); return; }
   // Import protegido: se o recorte falhar por qualquer motivo, o site é publicado com as fotos originais.
@@ -41,7 +41,7 @@ async function cutAll(catalog: Catalog, assets: Record<string, string | Buffer>)
     while (next < urls.length) {
       const url = urls[next++];
       const png = await cutoutFromUrl(url);
-      if (png) { const local = `/images/cutout/${createHash('sha1').update(url).digest('hex').slice(0, 12)}.png`; assets[local] = png; made.set(url, local); }
+      if (png) { const local = `/images/cutout/${createHash('sha1').update(url).digest('hex').slice(0, 12)}.webp`; assets[local] = png; made.set(url, local); }
     }
   }));
   for (const p of catalog.products) for (const i of p.images) { const local = made.get(i.url); if (local) { i.url = local; i.cutout = true; } }
@@ -97,7 +97,7 @@ async function main() {
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:type" content="website">${siteUrl ? `<link rel="canonical" href="${siteUrl}${path === '/' ? '' : path}">` : ''}
-<meta name="theme-color" content="#343D2E"><link rel="preload" href="/fonts/montserrat.woff" as="font" type="font/woff" crossorigin>
+<meta name="theme-color" content="#343D2E"><link rel="icon" type="image/svg+xml" href="/logo/favicon.svg"><link rel="preload" href="/fonts/montserrat.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/assets/app.css"></head>
 <body><div id="root">${html}</div><script id="catalog" type="application/json">${catalogJson}</script><script src="/assets/app.js" defer></script></body></html>`;
 
@@ -119,7 +119,7 @@ async function main() {
   // Pré-visualização em arquivo único (rotas por #hash, imagens embutidas)
   const map: Record<string, string> = {};
   const mime: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
-  const refs = new Set<string>();
+  const refs = new Set<string>(['/logo/kamay-logo-escura.svg', '/logo/kamay-logo-clara.svg', '/logo/favicon.svg']);
   for (const p of catalog.products) p.images.forEach(i => refs.add(i.url));
   catalog.categories.forEach(c => c.image && refs.add(c.image));
   for (const url of refs) {
@@ -128,7 +128,7 @@ async function main() {
   }
   const font = (f: string) => `data:font/woff;base64,${readFileSync(join(root, 'public/fonts', f)).toString('base64')}`;
   const inlineCss = styles.replace('/fonts/montserrat.woff', font('montserrat.woff')).replace('/fonts/dmsans.woff', font('dmsans.woff'));
-  write(join(out, 'preview.html'), `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KAMAY — pré-visualização</title><style>${inlineCss}</style></head>
+  write(join(out, 'preview.html'), `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KAMAY — pré-visualização</title><link rel="icon" type="image/svg+xml" href="${map['/logo/favicon.svg'] ?? ''}"><style>${inlineCss}</style></head>
 <body><div id="root"></div><script id="catalog" type="application/json">${catalogJson}</script>
 <script>window.__MODE__='hash';window.__ASSETS__=${JSON.stringify(map).replace(/</g, '\\u003c')};</script><script>${clientJs.replace(/<\/script/g, '<\\/script')}</script></body></html>`);
   console.log(`build ok: ${all.length + 1} páginas, ${catalog.products.length} produtos (${catalog.demo ? 'demonstrativo' : 'Nuvemshop'})`);

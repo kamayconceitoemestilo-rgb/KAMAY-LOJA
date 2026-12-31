@@ -6,6 +6,10 @@ export interface Filters { q?: string; category?: string; size?: string; maxPric
 export const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 export const priceOf = (p: Product) => (p.variants.length ? Math.min(...p.variants.map(v => v.price)) : 0);
+
+/** Preço regular riscado ("de R$ X") da variante mais barata, quando há promoção. */
+export const comparePriceOf = (p: Product): number | undefined =>
+  p.variants.find(v => v.price === priceOf(p))?.compareAtPrice;
 export const isAvailable = (p: Product) => p.variants.some(v => v.available);
 
 export const formatPrice = (cents: number) =>
@@ -46,6 +50,11 @@ export function relatedProducts(products: Product[], p: Product, limit = 4): Pro
 /** Nunca devolve imagem de outro lado: sem foto das costas, não há costas. */
 export const imageFor = (p: Product, view: View, colorId: string) =>
   p.images.find(i => i.view === view && i.colorId === colorId);
+
+/** Foto principal da cor: frente, se houver; senão a que existir (ex.: só costas, quando a
+ * estampa é nas costas) — a vista continua sendo a real, nada é reetiquetado. */
+export const primaryImage = (p: Product, colorId: string) =>
+  imageFor(p, 'front', colorId) ?? p.images.find(i => i.colorId === colorId) ?? p.images[0];
 
 export const findVariant = (p: Product, colorId: string, size: string): Variant | undefined =>
   p.variants.find(v => v.colorId === colorId && v.size === size);

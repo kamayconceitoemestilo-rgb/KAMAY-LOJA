@@ -19,11 +19,11 @@ const C: Record<string, Color> = {
 const PRICE: Record<Fit, number> = { tradicional: 7990, oversized: 9990 };
 const SIZES = ['P', 'M', 'G', 'GG'];
 
-interface Stamp { slug: string; name: string; file: string; categories: string[]; text: string }
+interface Stamp { slug: string; name: string; file: string; categories: string[]; text: string; defaultColor: string }
 const STAMPS: Stamp[] = [
-  { slug: 'jesus-salvador', name: 'Jesus Salvador', file: 'jesus-salvador.png', categories: ['gospel'], text: 'Estampa tipográfica em vermelho-escuro: JESUS, com SALVADOR em letras espaçadas.' },
-  { slug: 'garagem', name: 'Garagem', file: 'garagem.png', categories: ['geek'], text: 'Estampa ilustrada com cinco carros empilhados.' },
-  { slug: 'corpo-em-obra', name: 'Corpo em Obra', file: 'corpo-em-obra.png', categories: [], text: 'Estampa branca: "Corpo em obra. Sem previsão de entrega", com capacete e halter.' },
+  { slug: 'jesus-salvador', name: 'Jesus Salvador', file: 'jesus-salvador.png', categories: ['gospel', 'streetwear'], defaultColor: 'off', text: 'Estampa tipográfica em vermelho-escuro: JESUS, com SALVADOR em letras espaçadas.' },
+  { slug: 'garagem', name: 'Garagem', file: 'garagem.png', categories: ['geek', 'streetwear'], defaultColor: 'branco', text: 'Estampa ilustrada com cinco carros empilhados.' },
+  { slug: 'corpo-em-obra', name: 'Corpo em Obra', file: 'corpo-em-obra.png', categories: ['streetwear'], defaultColor: 'preto', text: 'Estampa branca: "Corpo em obra. Sem previsão de entrega", com capacete e halter.' },
 ];
 
 const MAT: Record<string, { href: string; ratio: number }> = {};
@@ -43,7 +43,7 @@ const SEEDS = STAMPS.flatMap((s, i) => FITS.map((fit, j) => ({ stamp: s, fit, da
 
 function toProduct({ stamp, fit, date }: (typeof SEEDS)[number]): Product {
   const handle = `${stamp.slug}-${fit}`;
-  const colors = [C.preto, C.branco, C.off];
+  const colors = [C[stamp.defaultColor], ...Object.values(C).filter(c => c.id !== stamp.defaultColor)];
   // Só frente, lateral e detalhe: não há arte das costas, então não se inventa imagem delas.
   const images: ProductImage[] = colors.flatMap(c => (['front', 'side', 'detail'] as const).flatMap(view => {
     const photo = photos[`${handle}:${c.id}:${view}`];
@@ -57,7 +57,7 @@ function toProduct({ stamp, fit, date }: (typeof SEEDS)[number]): Product {
   return {
     id: handle, handle, name: `${stamp.name} ${fit === 'oversized' ? 'Oversized' : 'Tradicional'}`,
     description: `${stamp.text} Modelagem ${fit}. Descrição, composição do tecido e medidas reais serão cadastradas na Nuvemshop.`,
-    categories: [...stamp.categories, fit === 'oversized' ? 'oversized' : 'tradicionais'],
+    categories: [...stamp.categories, fit === 'oversized' ? 'oversized' : 'tradicionais'], installments: { count: 2 },
     collections: [], fit, colors, sizes: SIZES, images, createdAt: date,
     variants: colors.flatMap(c => SIZES.map(size => ({
       id: `${handle}:${c.id}:${size}`, colorId: c.id, size, price: PRICE[fit], stock: 10, available: true,
@@ -84,7 +84,8 @@ export function demoAssets(): Record<string, string> {
   }
   const cats: [string, string, string, Fit, number, string?][] = [
     ['geek', '#2f322b', '#ECEBE2', 'tradicional', -3, 'garagem.png'], ['gospel', '#596343', '#ECEBE2', 'oversized', 2, 'jesus-salvador.png'],
-    ['otaku', '#8d8b80', '#343D2E', 'oversized', -2], ['oversized', '#d9d7cb', '#242620', 'oversized', 3, 'corpo-em-obra.png'],
+    ['otaku', '#8d8b80', '#343D2E', 'oversized', -2], ['streetwear', '#242620', '#ECEBE2', 'oversized', -3, 'corpo-em-obra.png'],
+    ['oversized', '#d9d7cb', '#242620', 'oversized', 3, 'garagem.png'],
     ['tradicionais', '#343D2E', '#BFB299', 'tradicional', -1],
   ];
   for (const [slug, wall, shirt, fit, tilt, file] of cats) files[`/images/mock/cat-${slug}.svg`] = categorySvg(wall, shirt, fit, tilt, file ? art(file) : undefined);

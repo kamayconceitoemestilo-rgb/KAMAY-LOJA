@@ -5,7 +5,9 @@
  * Catálogo: GET /products e /categories, paginados. Checkout: POST /carts, POST /carts/{id}/line-items (um por vez),
  * POST /carts/{id}/checkout. A sacola do cliente fica no navegador; o carrinho da Nuvemshop só é criado ao finalizar.
  *
- * Ainda NÃO verificado com a loja real (sem rede neste ambiente): rode `npm run check:nuvemshop` com o token.
+ * Token é OPCIONAL: catálogo, imagens e frete funcionam pela API pública sem token (verificado contra a
+ * loja real em 2026-12-31). Em produção ele é recomendado só pelo limite maior no checkout — e, se usado,
+ * vive apenas em variável de ambiente do servidor/Netlify, nunca no navegador nem no código.
  */
 import { isIP } from 'node:net';
 import type { Catalog, CheckoutRequest, CheckoutResult } from '../../../domain/types';
@@ -14,7 +16,7 @@ import { collectionConfig } from '../../../data/collections.config';
 import type { CheckoutContext, CommerceProvider } from '../CommerceProvider';
 import { createClient, StorefrontError, type Fetch } from './client';
 import type { NuvemshopConfig } from './config';
-import { mapProduct, type ApiCategory, type ApiProduct } from './mapper';
+import { mapProduct, normalizeCategory, type ApiCategory, type ApiProduct } from './mapper';
 
 interface Page<T> { data: T[]; pagination: { page: number; total_pages: number } }
 interface CartResponse { cart: { id: string } }
@@ -60,7 +62,9 @@ export function createNuvemshopProvider(config: NuvemshopConfig, fetchImpl: Fetc
         if (!mapped) console.warn(`[nuvemshop] produto "${p.handle}" omitido: opções (cor/tamanho) em formato inesperado ou sem variações.`);
         return mapped ? [mapped] : [];
       });
-      const existing = new Set(rawCategories.map(c => c.handle));
+      // Handles da loja vêm com sufixo ("gospel-5gngd") e grafias próprias ("STREEWEAR",
+      // "OTAKU / GEEK"): normaliza antes de comparar com os slugs do site.
+      const existing = new Set(rawCategories.flatMap(normalizeCategory));
       return {
         demo: false,
         products,

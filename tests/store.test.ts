@@ -7,7 +7,7 @@ import { addLine, indexVariants, sanitize, subtotal } from '../src/store/cart';
 test('catálogo demonstrativo: 3 estampas × 2 modelagens, 3 cores, preços do lojista', () => {
   assert.equal(demoCatalog.products.length, 6);
   for (const p of demoCatalog.products) {
-    assert.deepEqual(p.colors.map(c => c.id), ['preto', 'branco', 'off']);
+    assert.deepEqual([...p.colors.map(c => c.id)].sort(), ['branco', 'off', 'preto'], '3 cores; a primeira é a cor de vitrine da estampa');
     assert.equal(priceOf(p), p.fit === 'oversized' ? 9990 : 7990);
     assert.equal(imageFor(p, 'back', 'preto'), undefined, 'não inventa costas');
     assert.ok(p.images.every(i => i.demo));

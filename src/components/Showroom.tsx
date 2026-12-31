@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Product } from '../domain/types';
 import { asset } from '../lib/asset';
-import { findVariant, formatPrice, imageFor, isAvailable, priceOf } from '../lib/catalog';
+import { comparePriceOf, findVariant, formatPrice, imageFor, isAvailable, priceOf, primaryImage } from '../lib/catalog';
 import { Link } from '../lib/router';
 import { useStore } from '../store/StoreContext';
 import { useRail } from '../animations/useRail';
@@ -14,8 +14,10 @@ import { useSelection } from './useSelection';
 /** Peça na arara: de lado; vira de frente quando o mouse chega perto (ou quando está no centro, no toque). */
 function Hung({ product, index, onOpen }: { product: Product; index: number; onOpen(): void }) {
   const color = product.colors[0].id;
-  const side = imageFor(product, 'side', color) ?? imageFor(product, 'front', color);
-  const front = imageFor(product, 'front', color);
+  // Sem lateral/frente cadastradas, usa a foto que existir (ex.: só costas) — a peça nunca some da arara.
+  const primary = primaryImage(product, color);
+  const side = imageFor(product, 'side', color) ?? primary;
+  const front = primary;
   return (
     <li className="hang" style={{ ['--i' as string]: index }}>
       <button type="button" onClick={onOpen} aria-label={`Ver ${product.name}`}>
@@ -25,6 +27,7 @@ function Hung({ product, index, onOpen }: { product: Product; index: number; onO
           {front && <img className="hang-front" src={asset(front.url)} alt="" loading="lazy" draggable={false} />}
         </span>
         <span className="hang-name">{product.name}</span>
+        <span className="hang-price">{isAvailable(product) ? formatPrice(priceOf(product)) : 'Esgotado'}</span>
       </button>
     </li>
   );
@@ -33,15 +36,22 @@ function Hung({ product, index, onOpen }: { product: Product; index: number; onO
 function Focus({ product, onClose }: { product: Product; onClose(): void }) {
   const sel = useSelection(product);
   const { favorites, toggleFavorite } = useStore();
-  const [side, setSide] = useState<'front' | 'back'>('front');
+  const [side, setSide] = useState<'front' | 'back'>(() => imageFor(product, 'front', product.colors[0].id) ? 'front' : 'back');
   const [zoom, setZoom] = useState(1);
   const [wipe, setWipe] = useState(0);
   const [stock, setStock] = useState(false);
-  const front = imageFor(product, 'front', sel.color) ?? product.images[0];
+  const front = imageFor(product, 'front', sel.color);
   const back = imageFor(product, 'back', sel.color);
+  const primary = primaryImage(product, sel.color);
+  const compare = comparePriceOf(product);
   const fav = favorites.includes(product.id);
 
-  useEffect(() => { setSide('front'); setStock(false); }, [product.id]);
+  useEffect(() => { setSide(imageFor(product, 'front', product.colors[0].id) ? 'front' : 'back'); setStock(false); }, [product.id]); // eslint-disable-line
+  // Lado selecionado sem foto (ex.: trocou de cor): volta para o lado que existe.
+  useEffect(() => {
+    if (side === 'front' && !front && back) setSide('back');
+    if (side === 'back' && !back && front) setSide('front');
+  }, [side, front, back]);
 
   return (
     <div className="focus">
@@ -52,17 +62,21 @@ function Focus({ product, onClose }: { product: Product; onClose(): void }) {
           <button type="button" aria-label="Aproximar" onClick={() => setZoom(z => Math.min(1.6, +(z + 0.2).toFixed(1)))}>+</button>
           <button type="button" aria-label="Afastar" onClick={() => setZoom(z => Math.max(0.8, +(z - 0.2).toFixed(1)))}>−</button>
         </div>
-        {front.demo && <p className="demo-note">Imagem demonstrativa</p>}
-        {front.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor</p>}
+        {primary?.demo && <p className="demo-note">Imagem demonstrativa</p>}
+        {primary?.shared && product.colors.length > 1 && <p className="demo-note">Foto ilustrativa: ainda não há foto desta cor</p>}
+        {!front && back && <p className="demo-note">Estampa nas costas — foto da frente ainda não cadastrada</p>}
       </div>
       <div className="focus-info">
         <div className="seg" role="group" aria-label="Lado da peça">
-          <button type="button" aria-pressed={side === 'front'} onClick={() => setSide('front')}>Frente</button>
+          <button type="button" aria-pressed={side === 'front'} disabled={!front} onClick={() => setSide('front')}
+            title={front ? undefined : 'Foto da frente ainda não cadastrada'}>Frente</button>
           <button type="button" aria-pressed={side === 'back'} disabled={!back} onClick={() => setSide('back')}
             title={back ? undefined : 'Foto das costas ainda não cadastrada'}>Costas</button>
         </div>
         <h2>{product.name}</h2>
-        <p className="price">{isAvailable(product) ? formatPrice(priceOf(product)) : 'Esgotado'}</p>
+        <p className="price">{isAvailable(product)
+          ? <>{compare && <><span className="price-from">de {formatPrice(compare)}</span> por </>}{formatPrice(priceOf(product))}</>
+          : 'Esgotado'}</p>
         <div className="tags" role="group" aria-label="Cores">
           {product.colors.map((c, i) => (
             <button key={c.id} type="button" className="tag" style={{ ['--i' as string]: i }} aria-pressed={c.id === sel.color}
@@ -103,7 +117,7 @@ export function Showroom({ products, title = 'Showroom' }: { products: Product[]
     <section className="showroom" aria-label={title}>
       <div className="showroom-head">
         <h2>{title}</h2>
-        <p>Passe o mouse sobre as peças. Toque para abrir.</p>
+        <p>Arraste a arara. Toque numa peça para ver de frente.</p>
       </div>
       <div className="rack">
         <ul ref={rail} className="rail">

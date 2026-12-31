@@ -8,7 +8,7 @@ export class StorefrontError extends Error {
 }
 
 export type Fetch = typeof fetch;
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
 
 /** Cliente fino. Envia o token apenas daqui (servidor); repete leituras limitadas por taxa. */
 export function createClient(config: NuvemshopConfig, fetchImpl: Fetch = fetch, wait: (ms: number) => Promise<void> = sleep) {

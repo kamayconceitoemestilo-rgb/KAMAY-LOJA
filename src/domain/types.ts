@@ -24,8 +24,10 @@ export interface Variant {
   id: string;
   colorId: string;
   size: Size;
-  /** Em centavos, para evitar erros de arredondamento. */
+  /** Em centavos, para evitar erros de arredondamento. É o preço pago (promocional, se houver). */
   price: number;
+  /** Preço regular riscado ("de R$ X"), em centavos, quando maior que o preço pago. */
+  compareAtPrice?: number;
   available: boolean;
   /** null quando a plataforma não controla a quantidade (estoque ilimitado). */
   stock: number | null;

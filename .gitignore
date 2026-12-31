@@ -6,3 +6,5 @@ preview
 .env
 .env.local
 .netlify
+.catalog-hash
+.catalog-hash.tmp

@@ -17,6 +17,15 @@ try {
 
   await p.goto(url('/'));
   assert.equal(await p.locator('.hang').count(), 6);
+  // logo oficial (imagem, não fonte cursiva): header, manifesto e rodapé
+  const logoHead = p.locator('header .logo img');
+  assert.equal(await logoHead.getAttribute('alt'), 'Kamay — Conceito em estilo');
+  assert.match(await logoHead.getAttribute('src'), /kamay-logo-escura\.svg/, 'header usa a logo completa (Kamay + Conceito em estilo juntos)');
+  assert.ok(await logoHead.evaluate(el => el.complete && el.naturalWidth > 0), 'logo do header carregou');
+  assert.equal(await p.locator('.hero .eyebrow').count(), 0, 'hero sem "conceito em estilo" solto, separado da logo');
+  assert.match(await p.locator('.manifesto-logo').getAttribute('src'), /kamay-logo-escura\.svg/);
+  assert.match(await p.locator('.foot-logo').getAttribute('src'), /kamay-logo-clara\.svg/);
+  assert.equal((await fetch(url('/logo/favicon.svg'))).status, 200);
   // arara -> peça em foco -> tamanho obrigatório -> sacola
   await p.locator('.hang button').first().click();
   const dlg = p.locator('dialog.focus-dialog');
@@ -47,6 +56,26 @@ try {
   const html = await (await fetch(url('/produto/garagem-tradicional'))).text();
   assert.match(html, /<title>Garagem Tradicional/); assert.match(html, /79,90/);
   assert.equal((await fetch(url('/nao-existe'))).status, 404);
+
+  // frete: painel ao lado da arara; CEP/resultado guardados não resetam ao trocar de categoria
+  const f = await b.newContext({ viewport: { width: 1280, height: 820 } });
+  await f.addInitScript(() => localStorage.setItem('kamay:frete:v1', JSON.stringify({
+    cep: '01310100', resultCep: '01310100', calculatedAt: Date.now(),
+    options: [{ code: 'jadlog', name: 'Nuvem Envio', detail: 'Jadlog Econômico', priceCents: 1670, etaText: 'Chega entre 12/01 e 12/01' }],
+  })));
+  const fp = await f.newPage();
+  fp.on('pageerror', e => errors.push(String(e)));
+  await fp.goto(url('/'));
+  assert.equal(await fp.locator('#frete-cep').inputValue(), '01310-100');
+  assert.match(await fp.locator('.frete-resultado').innerText(), /16,70/);
+  await fp.getByRole('tab', { name: 'Gospel' }).click();
+  assert.equal(await fp.locator('#frete-cep').inputValue(), '01310-100', 'CEP não reseta ao trocar de arara');
+  assert.match(await fp.locator('.frete-resultado').innerText(), /Jadlog/);
+  await fp.getByRole('tab', { name: 'Otaku' }).click();
+  assert.match(await fp.locator('.frete-resultado').innerText(), /16,70/, 'resultado persiste mesmo em categoria vazia');
+  await fp.reload();
+  assert.equal(await fp.locator('#frete-cep').inputValue(), '01310-100', 'CEP persiste ao recarregar');
+  await f.close();
 
   // mobile: sem rolagem horizontal
   const m = await b.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });

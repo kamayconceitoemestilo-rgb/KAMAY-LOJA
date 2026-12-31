@@ -3,7 +3,8 @@ import { asset } from '../lib/asset';
 import type { ProductImage } from '../domain/types';
 import { createGarment, type GarmentHandle } from '../three/garmentRenderer';
 
-interface Props { front: ProductImage; back?: ProductImage; side: 'front' | 'back'; zoom?: number; onSideChange?(s: 'front' | 'back'): void }
+/** front pode faltar (peça só com foto das costas): mostra as costas, sem giro inventado. */
+interface Props { front?: ProductImage; back?: ProductImage; side: 'front' | 'back'; zoom?: number; onSideChange?(s: 'front' | 'back'): void }
 
 /**
  * Peça girável. Usa WebGL quando possível; senão, vira entre as imagens com CSS.
@@ -16,7 +17,7 @@ export function Garment3D({ front, back, side, zoom = 1, onSideChange }: Props) 
   const [state, setState] = useState<'loading' | '3d' | 'flat'>('loading');
 
   useEffect(() => {
-    if (!front.cutout) { setState('flat'); return; }
+    if (!front?.cutout) { setState('flat'); return; }
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     host.current!.appendChild(canvas);
@@ -25,22 +26,22 @@ export function Garment3D({ front, back, side, zoom = 1, onSideChange }: Props) 
     handle.current = createGarment(canvas, { animate: !reduced, lowPower, onLost: () => setState('flat') });
     if (!handle.current) setState('flat');
     return () => { handle.current?.destroy(); handle.current = null; canvas.remove(); };
-  }, [front.cutout]);
+  }, [front?.cutout]);
 
   useEffect(() => {
     const h = handle.current;
-    if (!h) return;
+    if (!h || !front) return;
     let alive = true;
     h.setImages(asset(front.url), back?.cutout ? asset(back.url) : undefined)
       .then(() => alive && setState('3d'))
       .catch(() => alive && setState('flat'));
     return () => { alive = false; };
-  }, [front.url, back?.url, back?.cutout]);
+  }, [front?.url, back?.url, back?.cutout]);
 
   // Vai para o lado pedido pelo caminho mais curto.
   useEffect(() => {
     const h = handle.current;
-    if (!h) return;
+    if (!h || !front) return;
     const target = side === 'back' && back ? Math.PI : 0;
     const turns = Math.round((h.getYaw() - target) / (Math.PI * 2));
     h.setYaw(target + turns * Math.PI * 2);
@@ -58,10 +59,10 @@ export function Garment3D({ front, back, side, zoom = 1, onSideChange }: Props) 
     onSideChange?.(showingBack ? 'back' : 'front');
   };
 
-  const shown = side === 'back' && back ? back : front;
+  const shown = side === 'back' && back ? back : front ?? back;
   return (
     <div
-      className="garment3d" data-state={state} role="img" aria-label={shown.alt} ref={host}
+      className="garment3d" data-state={state} role="img" aria-label={shown?.alt ?? ''} ref={host}
       onPointerDown={e => {
         if (!handle.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -77,7 +78,7 @@ export function Garment3D({ front, back, side, zoom = 1, onSideChange }: Props) 
     >
       {state !== '3d' && (
         <div className="flip" data-side={side} style={{ scale: String(zoom) }}>
-          <img src={asset(front.url)} alt="" draggable={false} />
+          {front && <img src={asset(front.url)} alt="" draggable={false} />}
           {back && <img className="flip-back" src={asset(back.url)} alt="" draggable={false} />}
         </div>
       )}

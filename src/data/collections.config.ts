@@ -1,7 +1,7 @@
 import type { Collection } from '../domain/types';
 
 /**
- * Vitrines da home. type "collection": produtos que estão na categoria da Nuvemshop com o mesmo identificador (handle).
+ * Vitrines da home. type "collection": produtos que estão na categoria da Nuvemshop com o mesmo slug (handle normalizado).
  * Para criar uma vitrine nova, crie a categoria na Nuvemshop e acrescente uma linha aqui.
  */
 export const collectionConfig: Collection[] = [
